@@ -33,6 +33,7 @@ export const api = {
   miss: (boardId) => req(boardId ? `/漏喂?board_id=${boardId}` : "/漏喂"),
   closeMiss: (body) => req("/漏喂/关闭", { method: "POST", body: JSON.stringify(body) }),
   align: () => req("/对读"),
+  refreshMissProjection: () => req("/对读/刷漏喂投影", { method: "POST" }),
   settings: () => req("/板规"),
   setSetting: (body) => req("/板规", { method: "POST", body: JSON.stringify(body) }),
   events: () => req("/事件"),

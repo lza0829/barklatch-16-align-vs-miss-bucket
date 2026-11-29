@@ -3,9 +3,10 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.config import PROJECT_NAME
 from app.routers import align, boards, feeds, latch, miss, settings, windows, writes
-from app.seed import seed_if_empty
+from app.seed import ensure_defaults, seed_if_empty
 
 seed_if_empty()
+ensure_defaults()
 
 app = FastAPI(title=PROJECT_NAME)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])

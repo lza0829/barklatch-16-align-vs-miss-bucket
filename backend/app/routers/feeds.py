@@ -1,7 +1,7 @@
 from __future__ import annotations
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
-from app.db import db
+from app.db import db, write_db
 from app.services.common import emit, now_iso, row_to_dict, rows_to_list
 
 router = APIRouter(tags=["喂狗节拍"])
@@ -29,7 +29,7 @@ def list_ticks(board_id: int | None = None):
 
 @router.post("/节拍/喂狗")
 def feed(body: FeedIn):
-    with db() as conn:
+    with write_db() as conn:
         b = conn.execute("SELECT * FROM boards WHERE id=?", (body.board_id,)).fetchone()
         if not b:
             raise HTTPException(404, "板不存在")

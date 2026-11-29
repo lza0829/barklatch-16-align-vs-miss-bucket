@@ -1,7 +1,7 @@
 from __future__ import annotations
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
-from app.db import db
+from app.db import db, write_db
 from app.services.common import emit, now_iso, row_to_dict, rows_to_list
 
 router = APIRouter(tags=["板卡册"])
@@ -21,7 +21,7 @@ def list_boards():
 
 @router.post("/板卡")
 def create_board(body: BoardIn):
-    with db() as conn:
+    with write_db() as conn:
         cur = conn.execute(
             "INSERT INTO boards(name, timeout_sec, latch_state, feed_generation, last_feed_at, note) VALUES (?,?,?,?,?,?)",
             (body.name, body.timeout_sec, "开闩", 1, now_iso(), body.note),
@@ -33,7 +33,7 @@ def create_board(body: BoardIn):
 
 @router.post("/板卡/{board_id}/撤册")
 def retire_board(board_id: int):
-    with db() as conn:
+    with write_db() as conn:
         b = conn.execute("SELECT * FROM boards WHERE id=?", (board_id,)).fetchone()
         if not b:
             raise HTTPException(404, "板不存在")

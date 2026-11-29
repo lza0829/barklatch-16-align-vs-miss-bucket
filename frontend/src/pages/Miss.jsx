@@ -34,7 +34,10 @@ export default function Miss() {
   return (
     <div className="page">
       <h1>漏喂台账</h1>
-      <p className="sub">扳闩可自动挂待补缺口。关闭后须与对读屏待补投影对齐。</p>
+      <p className="sub">
+        台账状态灯是待补挡写的唯一依据（挡写只认台账灯）。关闭与漏喂投影物化同笔落库；
+        若对读屏投影滞后，须到对读屏「刷漏喂投影」纠偏跟页，投影不回写台账。
+      </p>
       <div className="panel">
         <div className="row">
           <button className="ghost" onClick={load}>

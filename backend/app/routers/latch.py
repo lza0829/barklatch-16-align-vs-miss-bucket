@@ -2,8 +2,8 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
-from app.db import db
-from app.services.common import emit, now_iso, row_to_dict, rows_to_list
+from app.db import db, write_db
+from app.services.common import emit, get_setting, materialize_miss_projection, now_iso, row_to_dict, rows_to_list
 
 router = APIRouter(tags=["复位闩"])
 
@@ -11,11 +11,6 @@ router = APIRouter(tags=["复位闩"])
 class TripIn(BaseModel):
     board_id: int
     reason: str = "超时未喂"
-
-
-def _setting(conn, key: str, default: str) -> str:
-    row = conn.execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
-    return row["value"] if row else default
 
 
 @router.get("/闩事件")
@@ -33,7 +28,9 @@ def list_latch_events(board_id: int | None = None):
 
 @router.post("/闩/扳闩")
 def trip_latch(body: TripIn):
-    with db() as conn:
+    # 闩只读写事实表（boards/latch_events/reset_windows/miss_ledgers），
+    # 不读漏喂投影：闩判定不偷看投影。投影只随台账同笔物化。
+    with write_db() as conn:
         b = conn.execute("SELECT * FROM boards WHERE id=?", (body.board_id,)).fetchone()
         if not b:
             raise HTTPException(404, "板不存在")
@@ -49,17 +46,20 @@ def trip_latch(body: TripIn):
             "INSERT INTO latch_events(board_id, action, generation, at, detail) VALUES (?,?,?,?,?)",
             (body.board_id, "扳闩", gen, now, body.reason),
         )
-        win_sec = int(_setting(conn, "reset_window_sec", "20"))
+        win_sec = int(get_setting(conn, "reset_window_sec", "20"))
         closes = (datetime.now(timezone.utc) + timedelta(seconds=win_sec)).replace(microsecond=0).isoformat()
         conn.execute(
             "INSERT INTO reset_windows(board_id, status, opened_at, closes_at, forbid_write) VALUES (?,?,?,?,1)",
             (body.board_id, "开窗", now, closes),
         )
-        if _setting(conn, "miss_auto_open", "1") == "1":
-            conn.execute(
+        if get_setting(conn, "miss_auto_open", "1") == "1":
+            mcur = conn.execute(
                 "INSERT INTO miss_ledgers(board_id, status, opened_at, detail) VALUES (?,?,?,?)",
                 (body.board_id, "待补", now, f"扳闩触发漏喂缺口：{body.reason}"),
             )
+            ledger = conn.execute("SELECT * FROM miss_ledgers WHERE id=?", (mcur.lastrowid,)).fetchone()
+            # 台账开立与投影物化同笔，对读屏待补桶即时可见。
+            materialize_miss_projection(conn, ledger, "同笔物化", now)
         emit(conn, "扳闩", f"板#{body.board_id} {body.reason}，开复位窗{win_sec}s", str(cur.lastrowid))
         return {
             "latch": row_to_dict(conn.execute("SELECT * FROM latch_events WHERE id=?", (cur.lastrowid,)).fetchone()),
@@ -69,7 +69,7 @@ def trip_latch(body: TripIn):
 
 @router.post("/闩/恢复")
 def recover_latch(body: TripIn):
-    with db() as conn:
+    with write_db() as conn:
         b = conn.execute("SELECT * FROM boards WHERE id=?", (body.board_id,)).fetchone()
         if not b:
             raise HTTPException(404, "板不存在")

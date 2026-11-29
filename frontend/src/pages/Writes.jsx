@@ -39,7 +39,10 @@ export default function Writes() {
   return (
     <div className="page">
       <h1>业务写口</h1>
-      <p className="sub">试探板侧业务写。复位窗禁写或已扳闩时应拒写并留痕。</p>
+      <p className="sub">
+        试探板侧业务写。复位窗禁写、已扳闩或漏喂待补（挡写只认台账灯）时拒写并留痕；
+        回执备注带 码=（挡写码）与 据=（选定臂），排障先核回执再对台账缺口。
+      </p>
       <div className="panel">
         <div className="row">
           <select value={boardId} onChange={(e) => setBoardId(Number(e.target.value))}>
